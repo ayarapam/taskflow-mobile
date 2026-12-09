@@ -7,25 +7,45 @@ import {
     Text,
     TextInput,
     View,
+    ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import api, { mensagensDeErro } from '../api';
+import { useAuth } from '../contextos/AuthContext';
 
 export default function Login() {
+    const { login } = useAuth();
+
     // logo abaixo de: export default function Login() {
     const [email, setEmail] = useState('');
-    const [senha, setSenha] = useState('');
+    const [senha_hash, setSenha] = useState('');
+    const [carregando, setCarregando] = useState(false);
     const [mostrarSenha, setMostrarSenha] = useState(false);
     const [erro, setErro] = useState('');
-    const camposVazios = email.trim() === '' || senha.trim() === '';
+    const camposVazios = email.trim() === '' || senha_hash.trim() === '';
 
-    function entrar() {
-        if (email.trim() === '' || senha.trim() === '') {
+    async function entrar() {
+        if (email.trim() === '' || senha_hash.trim() === '') {
             setErro('Preencha o e-mail e a senha.');
             return;
         }
+
         setErro('');
         // Amanhã (Dia 3): aqui entra a chamada para a API
-        console.log('Entrando com', email);
+        setCarregando(true);
+
+        try {
+            const resposta = await api.post('/auth/login', {
+                email: email.trim(),
+                senha_hash,
+            });
+            const { token, usuario } = resposta.data;
+            await login(usuario, token);
+        } catch (e) {
+            setErro(mensagensDeErro(e).join('\n'));
+        } finally {
+            setCarregando(false);
+        }
     }
 
     return (
@@ -57,7 +77,7 @@ export default function Login() {
                     <TextInput
                         style={[styles.campo, styles.campoSenha]}
                         placeholder="Sua senha"
-                        value={senha}
+                        value={senha_hash}
                         onChangeText={(texto) => {
                             setSenha(texto);
                             setErro('');
@@ -82,14 +102,19 @@ export default function Login() {
 
                 <Pressable
                     onPress={entrar}
+                    disabled={carregando}
                     accessibilityRole="button"
                     style={({ pressed }) => [
                         styles.botao,
-                        camposVazios && {opacity: 0.5},
+                        camposVazios && { opacity: 0.5 },
                         pressed && styles.botaoPressionado,
                     ]}
                 >
-                    <Text style={styles.textoBotao}>Entrar</Text>
+                    {carregando ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                        <Text style={styles.textoBotao}>Entrar</Text>
+                    )}
                 </Pressable>
 
                 <Pressable
